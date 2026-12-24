@@ -185,10 +185,11 @@ void *volume_id_get_buffer(struct volume_id *id, uint64_t off, size_t len)
 	dbg("get buffer off 0x%llx(%llu), len 0x%zx",
 		(unsigned long long) off, (unsigned long long) off, len);
 
-	/* check if requested area fits in superblock buffer */
-	if (off + len <= SB_BUFFER_SIZE
-	 /* && off <= SB_BUFFER_SIZE - want this paranoid overflow check? */
-	) {
+	/* check if requested area fits in superblock buffer.
+	 * reaper 2026-11-18 (review P6-5-C2) REAPER-VOLID-WRAP: written so it cannot wrap. Every offset comes from the
+	 * drive's own fields; "off + len" with off near 2^64 wrapped to a small number, took this branch, and returned
+	 * id->sbbuf + (unsigned)off - a pointer far outside the buffer, which the probe then read. */
+	if (off <= SB_BUFFER_SIZE && len <= SB_BUFFER_SIZE - off) {
 		if (id->sbbuf == NULL) {
 			id->sbbuf = xmalloc(SB_BUFFER_SIZE);
 		}
@@ -214,7 +215,8 @@ void *volume_id_get_buffer(struct volume_id *id, uint64_t off, size_t len)
 
 	/* check if we need to read */
 	if ((off >= id->seekbuf_off)
-	 && ((off + len) <= (id->seekbuf_off + id->seekbuf_len))
+	 && (off - id->seekbuf_off <= id->seekbuf_len)		/* reaper 2026-11-18: no wrap (REAPER-VOLID-WRAP) */
+	 && (len <= id->seekbuf_len - (off - id->seekbuf_off))
 	) {
 		small_off = off - id->seekbuf_off; /* can't overflow */
 		goto ret; /* we already have it */

@@ -1095,11 +1095,39 @@ int get_eacontent(VFS_FUNC_ARGS_EA_GETCONTENT)
                 break;
             }
 
+            /* reaper: CVE-2026-103933 (upstream 7ce1448caf) - maxreply is an int: 1..8 went negative in the
+             * subtraction below, then lost the comparison with the file's own ea_size, and read() copied
+             * that many bytes past the reply buffer. */
+            if (maxreply <= MAX_REPLY_EXTRA_BYTES) {
+                /*
+                 * maxreply must be at least size of xattr + MAX_REPLY_EXTRA_BYTES (6)
+                 * bytes. The 6 bytes are the AFP reply packets bitmap and length field.
+                 */
+                memset(rbuf, 0, 4);
+                *rbuflen += 4;
+                close(fd);
+                ret = AFPERR_PARAM;
+                break;
+            }
+
             /* Check how much the client wants, give him what we think is right */
             maxreply -= MAX_REPLY_EXTRA_BYTES;
             if (maxreply > MAX_EA_SIZE)
                 maxreply = MAX_EA_SIZE;
-            toread = (maxreply < (*ea.ea_entries)[count].ea_size) ? maxreply : (*ea.ea_entries)[count].ea_size;
+
+            if ((size_t)maxreply < (*ea.ea_entries)[count].ea_size) {
+                /*
+                 * maxreply must be at least size of xattr. Return error instead of
+                 * truncating data.
+                 */
+                memset(rbuf, 0, 4);
+                *rbuflen += 4;
+                close(fd);
+                ret = AFPERR_PARAM;
+                break;
+            }
+
+            toread = (*ea.ea_entries)[count].ea_size;
             LOG(log_debug, logtype_afpd, "get_eacontent('%s'): sending %u bytes", attruname, toread);
 
             /* Put length of EA data in reply buffer */

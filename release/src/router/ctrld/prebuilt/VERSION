@@ -1,10 +1,10 @@
-VERSION 1.5.9
-linux_arm64, CGO_ENABLED=0, built with Go 1.26.10; packed with UPX 5.2.0.
-Upstream: Control-D-Inc/ctrld v1.5.9
-Commit: df5104dff15574f71dc08642343846d0c89ea41f
+VERSION 1.5.13
+linux_arm64, CGO_ENABLED=0, built with Go 1.27.5; packed with UPX 5.2.0.
+Upstream: Control-D-Inc/ctrld v1.5.13
+Commit: 759167ed41d8ae1ca7224a2add6f7133274603ce
 Patched: ../patches/001-env-speed-overrides.patch
 Tests: ../patches/002-env-speed-overrides-test.patch
 This committed binary includes the cache/discovery environment overrides.
 CI rebuilds the same pinned source, applies both patches, runs the override
 tests, then cross-compiles and packs the ARM64 binary. Any failure stops CI.
-SHA256 8206c1532460b163d59f375f6beec31395b9592bf9978144e52119dc6ae2bb04
+SHA256 8dce23c9659447f81d0df2ef4592fb3c96b017bdc59869bdf54a6f6a662b1068

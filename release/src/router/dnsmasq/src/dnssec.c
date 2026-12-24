@@ -1285,7 +1285,9 @@ static int prove_non_existence_nsec(struct dns_header *header, size_t plen, unsi
       GETSHORT(rdlen, p);
       psave = p;
 
-      if (!extract_name(header, plen, &p, workspace2, EXTR_NAME_EXTRACT, 0))
+      /* If the name is longer that rdlen, then our bitmap code gets
+	 very confused. Doing that deliberately can bypass type bitmap checks. */
+      if (!extract_name(header, plen, &p, workspace2, EXTR_NAME_EXTRACT, 0) || (p - psave > rdlen))
 	return DNSSEC_FAIL_BADPACKET;
 
       /* If NSEC comes from wildcard expansion, use original wildcard
@@ -1637,7 +1639,7 @@ static int prove_non_existence_nsec3(struct dns_header *header, size_t plen, uns
       if (*closest_encloser == '.')
 	closest_encloser++;
 
-      if (wild_offset != 0 && name - closest_encloser == wild_offset)
+      if (wild_offset != 0 && closest_encloser - name == wild_offset)
 	break;
       
       if (dec_counter(validate_counter, NULL))
@@ -1930,7 +1932,7 @@ static int zone_status(char *name, int class, char *keyname, time_t now)
 	    return STAT_INSECURE;
 	}
 
-      if (name_start == 0)
+      if (name_start <= 1)
 	break;
 
       for (p = &name[name_start-2]; (*p != '.') && (p != name); p--);

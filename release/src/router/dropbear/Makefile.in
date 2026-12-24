@@ -253,10 +253,16 @@ link%:
 	-rm -f $*$(EXEEXT)
 	-ln -s dropbearmulti$(EXEEXT) $*$(EXEEXT)
 
-$(STATIC_LTC): $(HEADERS)
+# REAPER-DROPBEAR-LTCDEP (review 2026-12-13): the two bundled libraries also follow their OWN sources. They named
+# dropbear's headers only, so a change inside libtomcrypt or libtommath was never compiled into a tree that had
+# been built before: the archive stayed, and dropbear was linked with the old code.
+LTC_SRCS := $(shell find $(srcdir)/../libtomcrypt/src -name '*.[ch]' 2>/dev/null)
+LTM_SRCS := $(wildcard $(srcdir)/../libtommath/*.[ch])
+
+$(STATIC_LTC): $(HEADERS) $(LTC_SRCS)
 	$(MAKE) -C libtomcrypt
 
-$(STATIC_LTM): $(HEADERS)
+$(STATIC_LTM): $(HEADERS) $(LTM_SRCS)
 	$(MAKE) -C libtommath
 
 .PHONY : clean sizes thisclean distclean tidy ltc-clean ltm-clean lint check

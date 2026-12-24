@@ -137,6 +137,18 @@ int sys_get_eacontent(VFS_FUNC_ARGS_EA_GETCONTENT)
 
     /* Start building reply packet */
 
+    /* reaper: the same underflow as CVE-2026-103933 on the native-xattr path (upstream carries this guard in
+     * ea_sys.c): maxreply 1..8 went negative below and reached getxattr() as a huge size. */
+    if (maxreply <= MAX_REPLY_EXTRA_BYTES) {
+        /*
+         * maxreply must be at least size of xattr + MAX_REPLY_EXTRA_BYTES (6)
+         * bytes. The 6 bytes are the AFP reply packets bitmap and length field.
+         */
+        memset(rbuf, 0, 4);
+        *rbuflen += 4;
+        return AFPERR_PARAM;
+    }
+
     maxreply -= MAX_REPLY_EXTRA_BYTES;
 
     if (maxreply > MAX_EA_SIZE)

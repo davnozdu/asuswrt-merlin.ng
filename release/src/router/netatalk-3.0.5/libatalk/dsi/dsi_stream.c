@@ -588,6 +588,19 @@ int dsi_stream_send(DSI *dsi, void *buf, size_t length)
 }
 
 
+/* reaper: CVE-2026-62320 (upstream 2128c2ba / cc0a9d16; the DSIWrite rule is upstream's later form). A frame
+ * longer than the server quantum was cut to the quantum and its tail left in the stream, where it was read as
+ * the next frame header. Such a frame is refused. A DSIWrite differs: its data follows the request block
+ * (dsi_doff bytes) and is read by dsi_writeinit() / dsi_write() up to dsi_len, so the quantum bounds the
+ * DATA and the request block rides on top of it; the request block itself must fit the command buffer.
+ * Returns 1 when the frame may be read. */
+static int dsi_frame_len_ok(uint8_t command, uint32_t dsi_len, uint32_t dsi_doff, uint32_t quantum)
+{
+    if (command == DSIFUNC_WRITE && dsi_doff != 0)
+        return dsi_doff <= dsi_len && dsi_doff <= quantum && dsi_len - dsi_doff <= quantum;
+    return dsi_len <= quantum;
+}
+
 /*!
  * Read DSI command and data
  *
@@ -620,6 +633,14 @@ int dsi_stream_receive(DSI *dsi)
   memcpy(&dsi->header.dsi_reserved, block + 12, sizeof(dsi->header.dsi_reserved));
   dsi->clientID = ntohs(dsi->header.dsi_requestID);
   
+  if (!dsi_frame_len_ok(dsi->header.dsi_command, ntohl(dsi->header.dsi_len),
+                        ntohl(dsi->header.dsi_data.dsi_doff), dsi->server_quantum)) {
+      LOG(log_error, logtype_dsi, "dsi_stream_receive: request payload too large: %u (data offset %u) > %u",
+          (unsigned int)ntohl(dsi->header.dsi_len), (unsigned int)ntohl(dsi->header.dsi_data.dsi_doff),
+          (unsigned int)dsi->server_quantum);
+      return 0;
+  }
+
   /* make sure we don't over-write our buffers. */
   dsi->cmdlen = MIN(ntohl(dsi->header.dsi_len), dsi->server_quantum);
   if (dsi_stream_read(dsi, dsi->commands, dsi->cmdlen) != dsi->cmdlen) 

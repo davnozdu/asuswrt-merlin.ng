@@ -955,11 +955,16 @@ static int add_qos_rules(char *pcWANIF)
 		fprintf(fn, "-A POSTROUTING -o %s -j QOSO\n", lan_ifname);
 	}
 #endif
+		/* The class rules only write the connection mark, and the packet mark is
+		 * restored at the top of QOSO: restore it again after the jump, or the
+		 * first packet of every connection leaves in the default class. */
 		fprintf(fn,
 			"-A QOSO -j CONNMARK %s 0x%x/0x%x\n"
-			"-A POSTROUTING -o %s -j QOSO\n",
+			"-A POSTROUTING -o %s -j QOSO\n"
+			"-A POSTROUTING -o %s -j CONNMARK --restore-mark --mask 0x%x\n",
 				action, hwq_class(class_num)|class_gum, class_mask|class_gum,
-				pcWANIF
+				pcWANIF,
+				pcWANIF, class_mask
 			);
 
 #ifdef RTCONFIG_IPV6
@@ -981,9 +986,11 @@ static int add_qos_rules(char *pcWANIF)
 #endif
 		fprintf(fn_ipv6,
 			"-A QOSO -j CONNMARK %s 0x%x/0x%x\n"
-			"-A POSTROUTING -o %s -j QOSO\n",
+			"-A POSTROUTING -o %s -j QOSO\n"
+			"-A POSTROUTING -o %s -j CONNMARK --restore-mark --mask 0x%x\n",
 				action, hwq_class(class_num)|class_gum, class_mask|class_gum,
-				wan6face
+				wan6face,
+				wan6face, class_mask
 			);
 	}
 #endif
@@ -2781,6 +2788,14 @@ int add_iQosRules(char *pcWANIF)
 #endif
 #endif
 	if (status < 0) _dprintf("[%s] status = %d\n", __FUNCTION__, status);
+
+#ifdef HND_ROUTER
+	/* The accelerator copies the queue bits of the mark once, when it learns a
+	 * flow. Flows learned while the mangle table was being rebuilt would stay in
+	 * queue 0 until they end, so learn them again now that the rules are back. */
+	if (IS_HWQOS_CLASSFUL())
+		eval("fc", "flush");
+#endif
 
 	return status;
 }

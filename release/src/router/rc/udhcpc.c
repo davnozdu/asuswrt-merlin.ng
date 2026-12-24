@@ -354,7 +354,7 @@ _dprintf("%s(%d): ifunit=%d, if=%s.\n", __func__, getpid(), ifunit, wan_ifname);
 
 #if defined(RTCONFIG_AUTO_WANPORT) && !defined(RTCONFIG_BCM_MFG)
 	char lan_ifname[16], lan_ip[16], lan_net[16];
-	char autowan_detected_ifname[8];
+	char autowan_detected_ifname[16];	/* "vlan4094" does not fit in 8 */
 	char gateway[16], gateway_mac[32];
 	int br_no;
 	char if_name[16];

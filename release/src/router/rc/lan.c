@@ -1416,7 +1416,7 @@ void start_lan(void)
 	char bonding_ifnames[80];
 
 #if defined(RTCONFIG_AUTO_WANPORT) && !defined(RTCONFIG_BCM_MFG)
-	char autowan_detected_ifname[8];
+	char autowan_detected_ifname[IFNAMSIZ];	/* "vlan4094" does not fit in 8 */
 
 	strlcpy(autowan_detected_ifname, nvram_safe_get("autowan_detected_ifname"), sizeof(autowan_detected_ifname));
 #endif
@@ -6952,9 +6952,7 @@ void restart_wireless(void)
 #endif
 #endif
 
-#ifdef RTAC87U
-	if(nvram_get_int("AllLED") == 0) setAllLedOff();
-#endif
+	setup_leds();
 #ifdef RTCONFIG_NEW_USER_LOW_RSSI
 	start_roamast();
 #endif

@@ -310,7 +310,7 @@ void _start_sdn_stubby(const MTLAN_T *pmtl, char *config_file, const size_t path
 		NULL,				/* -l */
 		NULL
 	};
-	int index = 4;
+	int index = 3;
 	FILE *fp;
 	char *nv, *nvp, *b;
 	char *server, *tlsport, *hostname, *spkipin, *digest;
@@ -868,6 +868,12 @@ static int _handle_sdn_dnsmasq(const MTLAN_T *pmtl, const int action)
 				// generate dnsmasq config file
 				if (!_gen_sdn_dnsmasq_conf(pmtl, config_path, sizeof(config_path)))
 				{
+#if defined(GTBE98)
+					char lease_name[40];
+
+					snprintf(lease_name, sizeof(lease_name), "dnsmasq-%d.leases", pmtl->sdn_t.sdn_idx);
+					dhcp_leases_restore(lease_name);
+#endif
 					eval("dnsmasq", "-C", config_path, "--log-async");
 				}
 #ifdef RTCONFIG_DNSPRIVACY

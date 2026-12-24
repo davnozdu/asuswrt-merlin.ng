@@ -215,6 +215,14 @@ static pid_t dsi_tcp_open(DSI *dsi)
                sizeof(dsi->header.dsi_reserved));
         dsi->clientID = ntohs(dsi->header.dsi_requestID);
 
+        /* reaper: CVE-2026-62320 (upstream 2128c2ba / cc0a9d16) - the first frame of a session (before any
+         * login): one longer than the server quantum was cut and its tail read as the next frame. */
+        if (ntohl(dsi->header.dsi_len) > dsi->server_quantum) {
+            LOG(log_error, logtype_dsi, "dsi_tcp_open: request payload too large: %u > %u",
+                (unsigned int)ntohl(dsi->header.dsi_len), (unsigned int)dsi->server_quantum);
+            exit(EXITERR_CLNT);
+        }
+
         /* make sure we don't over-write our buffers. */
         dsi->cmdlen = min(ntohl(dsi->header.dsi_len), dsi->server_quantum);
 

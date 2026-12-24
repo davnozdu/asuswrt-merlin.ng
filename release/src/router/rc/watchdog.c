@@ -6462,10 +6462,10 @@ unsigned long get_etwan_count()
 	unsigned long tmpcnt=0;
 	unsigned long counter=0;
 
-	if ((f = fopen("/proc/net/dev", "r")) == NULL) return -1;
 #if defined(RTBE58U) || defined(TUFBE3600) || defined(RTBE58U_V2) || defined(TUFBE3600_V2) || defined(RTBE92U) || defined(GT7)
 	if (!nvram_match("wan_ifname", "vlan4094")) return -1;
 #endif
+	if ((f = fopen("/proc/net/dev", "r")) == NULL) return -1;
 
 	fgets(buf, sizeof(buf), f);
 	fgets(buf, sizeof(buf), f);
@@ -7859,6 +7859,15 @@ void ddns_check(void)
 
 	//_dprintf("ddns_check... %d\n", ddns_check_count);
 	if (!nvram_get_int("ddns_enable_x"))
+		return;
+
+	/* No point retrying without a hostname (Custom and Oray don't need one) */
+	if (nvram_match("ddns_hostname_x", "") &&
+	    !nvram_match("ddns_server_x", "CUSTOM") && !nvram_match("ddns_server_x", "WWW.ORAY.COM"))
+		return;
+
+	/* Nor with a hostname that start_ddns() rejects as invalid */
+	if (!nvram_match("ddns_hostname_x", "") && !ddns_hostname_safe(nvram_safe_get("ddns_hostname_x")))
 		return;
 
 #if defined(RTCONFIG_DUALWAN)
@@ -11923,6 +11932,16 @@ wdp:
 			gtbe98_ntpip = 0;
 			system("timeout 20 ntpd -nq -p 162.159.200.123 -p 216.239.35.0 "
 			       "-p 162.159.200.1 >/dev/null 2>&1 && nvram set ntp_ready=1 &");
+		}
+	}
+
+	/* Keep a copy of the DHCP leases on /jffs; only written when a lease was
+	 * added or removed. Checked hourly (120 x 30s ticks), and at reboot. */
+	{
+		static int gtbe98_leases = 0;
+		if (++gtbe98_leases >= 120) {
+			gtbe98_leases = 0;
+			dhcp_leases_save();
 		}
 	}
 #endif

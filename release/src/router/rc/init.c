@@ -26446,6 +26446,10 @@ int init_main(int argc, char *argv[])
 		case SIGINT:		/* STOP */
 		case SIGTERM:		/* REBOOT */
 			stop_mcsd();
+#if defined(GTBE98)
+			if (state != SIGINT)
+				dhcp_leases_save();	/* while dnsmasq and /jffs are still up */
+#endif
 #if defined(RTCONFIG_USB_MODEM) && (defined(RTCONFIG_JFFS2) || defined(RTCONFIG_BRCM_NAND_JFFS2) || defined(RTCONFIG_UBIFS) || defined(RTCONFIG_JFFS_PARTITION))
 		_dprintf("modem data: save the data during the signal %d.\n", state);
 		eval("/usr/sbin/modem_status.sh", "bytes+");

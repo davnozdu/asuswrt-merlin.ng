@@ -240,6 +240,12 @@ int FAST_FUNC volume_id_probe_vfat(struct volume_id *id /*,uint64_t fat_partitio
 			(sector_size_bytes-1)) / sector_size_bytes;
 	dbg("dir_size_sct 0x%x", dir_size_sct);
 
+	/* reaper 2026-11-18 (review P6-5-C2) REAPER-VOLID-FAT0: a boot sector carrying one of the magic strings above jumps
+	 * past the cluster-size check, so sectors_per_cluster 0 divided by zero here - SIGFPE in the prober: rc's hotplug
+	 * at plug-in, then rc's long-lived watchdog retrying the partition that did not mount. A FAT volume never has 0
+	 * sectors per cluster; the same refusal as the no-magic path. */
+	if (vs->sectors_per_cluster == 0)
+		return -1;
 	cluster_count = sect_count - (reserved_sct + fat_size_sct + dir_size_sct);
 	cluster_count /= vs->sectors_per_cluster;
 	dbg("cluster_count 0x%x", cluster_count);

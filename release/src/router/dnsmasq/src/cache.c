@@ -850,6 +850,7 @@ void cache_end_insert(void)
   if (daemon->pipe_to_parent != -1)
     {
       unsigned char op = PIPE_OP_INSERT;
+      pipe_hold_alarm(1);
       read_write(daemon->pipe_to_parent, &op, sizeof(op), RW_WRITE);
     }
 
@@ -913,6 +914,7 @@ void cache_end_insert(void)
     {
       ssize_t m = -1;
       read_write(daemon->pipe_to_parent, (unsigned char *)&m, sizeof(m), RW_WRITE);
+      pipe_hold_alarm(0);
     }
 }
 
@@ -982,6 +984,13 @@ int cache_recv_insert(time_t now, int fd)
 		cache_end_insert();
 		return 1;
 	      }
+
+	    /* reaper 2026-12-11 (review 2026-12-10 F-2) REAPER-PIPE-BOUNDS: namebuff holds MAXDNAMESTR+1
+	       bytes and the child sends strlen() of a cached name. Any other length means the
+	       stream is out of step: end it (the caller closes the pipe) instead of reading
+	       that many bytes over the buffer. */
+	    if (m < 0 || m > MAXDNAMESTR)
+	      return 0;
 	    
 	    if (!read_write(fd, (unsigned char *)daemon->namebuff, m, RW_READ) ||
 		!read_write(fd, (unsigned char *)&ttd, sizeof(ttd), RW_READ) ||
@@ -1017,9 +1026,18 @@ int cache_recv_insert(time_t now, int fd)
 		unsigned short class = C_IN;
 		struct blockdata *block = NULL;
 
-		if ((flags & F_RR) && !(flags & F_NEG) && (flags & F_KEYTAG)
-		    && !(block = addr.rrblock.rrdata = blockdata_read(fd, addr.rrblock.datalen)))
-		  continue;
+		/* Note that blockdata_read() can return NULL either
+		   because the stream ended, OR memory allocation failed.
+		   We continue here rather than returning 0 to finish draining 
+		   the pipe in the second case. If the stream ended, the read
+		   of the next length at the top of the loop will fail
+		   and we'll return 0 there. */
+		if (flags & F_RR)
+		  {
+		    if (!(flags & F_NEG) && (flags & F_KEYTAG) &&
+			!(block = addr.rrblock.rrdata = blockdata_read(fd, addr.rrblock.datalen)))
+		      continue;
+		  }
 #ifdef HAVE_DNSSEC
 		else if (flags & F_DNSKEY)
 		  {
@@ -1076,6 +1094,7 @@ int cache_recv_insert(time_t now, int fd)
 	
 	if (!read_write(fd, (unsigned char *)&status, sizeof(status), RW_READ) ||
 	    !read_write(fd, (unsigned char *)&ret_len, sizeof(ret_len), RW_READ) ||
+	    ret_len > (size_t)daemon->packet_buff_sz || /* REAPER-PIPE-BOUNDS: the size of daemon->packet */
 	    !read_write(fd, (unsigned char *)daemon->packet, ret_len, RW_READ) ||
 	    !read_write(fd, (unsigned char *)&forward, sizeof(forward), RW_READ) ||
 	    !read_write(fd, (unsigned char *)&uid, sizeof(uid), RW_READ))

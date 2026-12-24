@@ -1236,6 +1236,12 @@ extern void mlo_rescue_war();
 #if defined(GTBE98)
 extern void apply_spatial_reuse(void);
 extern void start_ctrld(void);
+extern int ddns_hostname_safe(const char *host);
+#if defined(GTBE98)
+/* dhcp_leases.c */
+extern int dhcp_leases_restore(const char *name);
+extern int dhcp_leases_save(void);
+#endif
 extern void stop_ctrld(void);
 extern void natloop_cron(void);
 #endif

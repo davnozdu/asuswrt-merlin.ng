@@ -66,9 +66,9 @@ jobs:
             DEST="${PROJECT_DIR}/release/src/router/ctrld/prebuilt/ctrld"
             # Require our patched build: a stock binary ignores the firmware's
             # cache/discovery overrides in --cd mode.
-            CTRLD_TAG="v1.5.9"
-            CTRLD_COMMIT="df5104dff15574f71dc08642343846d0c89ea41f"
-            GO_VER="1.26.10"
+            CTRLD_TAG="v1.5.13"
+            CTRLD_COMMIT="759167ed41d8ae1ca7224a2add6f7133274603ce"
+            GO_VER="1.27.5"
             set -e
             curl -fsSL "https://go.dev/dl/go${GO_VER}.linux-amd64.tar.gz" -o /tmp/go.tgz
             tar -C /tmp -xzf /tmp/go.tgz

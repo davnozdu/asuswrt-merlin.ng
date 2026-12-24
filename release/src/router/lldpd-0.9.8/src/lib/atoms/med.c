@@ -379,11 +379,13 @@ _lldpctl_atom_get_int_med_location(lldpctl_atom_t *atom, lldpctl_key_t key)
 		}
 		return SET_ERROR(atom->conn, LLDPCTL_ERR_NOT_EXIST);
 	case lldpctl_k_med_location_geoid:
-		if (m->location->format != LLDP_MED_LOCFORMAT_COORD)
+		if (m->location->format != LLDP_MED_LOCFORMAT_COORD ||
+		    m->location->data_len != 16)
 			return SET_ERROR(atom->conn, LLDPCTL_ERR_NOT_EXIST);
 		return m->location->data[15];
 	case lldpctl_k_med_location_altitude_unit:
-		if (m->location->format != LLDP_MED_LOCFORMAT_COORD)
+		if (m->location->format != LLDP_MED_LOCFORMAT_COORD ||
+		    m->location->data_len != 16)
 			return SET_ERROR(atom->conn, LLDPCTL_ERR_NOT_EXIST);
 		return (m->location->data[10] & 0xf0) >> 4;
 	default:
@@ -513,23 +515,33 @@ _lldpctl_atom_get_str_med_location(lldpctl_atom_t *atom, lldpctl_key_t key)
 	case lldpctl_k_med_location_format:
 		return map_lookup(port_med_location_map, m->location->format);
 	case lldpctl_k_med_location_geoid:
-		if (m->location->format != LLDP_MED_LOCFORMAT_COORD) break;
+		if (m->location->format != LLDP_MED_LOCFORMAT_COORD ||
+		    m->location->data_len != 16)
+			break;
 		return map_lookup(port_med_geoid_map.map,
 		    m->location->data[15]);
 	case lldpctl_k_med_location_latitude:
-		if (m->location->format != LLDP_MED_LOCFORMAT_COORD) break;
+		if (m->location->format != LLDP_MED_LOCFORMAT_COORD ||
+		    m->location->data_len != 16)
+			break;
 		return read_fixed_precision(atom, m->location->data,
 		    0, 9, 25, "NS");
 	case lldpctl_k_med_location_longitude:
-		if (m->location->format != LLDP_MED_LOCFORMAT_COORD) break;
+		if (m->location->format != LLDP_MED_LOCFORMAT_COORD ||
+		    m->location->data_len != 16)
+			break;
 		return read_fixed_precision(atom, m->location->data,
 		    40, 9, 25, "EW");
 	case lldpctl_k_med_location_altitude:
-		if (m->location->format != LLDP_MED_LOCFORMAT_COORD) break;
+		if (m->location->format != LLDP_MED_LOCFORMAT_COORD ||
+		    m->location->data_len != 16)
+			break;
 		return read_fixed_precision(atom, m->location->data,
 		    84, 22, 8, NULL);
 	case lldpctl_k_med_location_altitude_unit:
-		if (m->location->format != LLDP_MED_LOCFORMAT_COORD) break;
+		if (m->location->format != LLDP_MED_LOCFORMAT_COORD ||
+		    m->location->data_len != 16)
+			break;
 		switch (m->location->data[10] & 0xf0) {
 		case (LLDP_MED_LOCATION_ALTITUDE_UNIT_METER << 4):
 			return "m";
@@ -540,6 +552,7 @@ _lldpctl_atom_get_str_med_location(lldpctl_atom_t *atom, lldpctl_key_t key)
 		return NULL;
 	case lldpctl_k_med_location_country:
 		if (m->location->format != LLDP_MED_LOCFORMAT_CIVIC) break;
+		if (m->location->data_len < 4) return NULL;
 		value = _lldpctl_alloc_in_atom(atom, 3);
 		if (!value) return NULL;
 		memcpy(value, m->location->data + 2, 2);
@@ -732,8 +745,17 @@ _lldpctl_atom_iter_med_caelements_list(lldpctl_atom_t *atom)
 {
 	struct _lldpctl_atom_med_caelements_list_t *plist =
 	    (struct _lldpctl_atom_med_caelements_list_t *)atom;
-	struct ca_iter *iter = _lldpctl_alloc_in_atom(atom, sizeof(struct ca_iter));
-	if (!iter) return NULL;
+	struct ca_iter *iter;
+	/* reaper: CVE-2026-132049 (upstream f39254f3ef37, with the lower bounds of 5c3479463a91 that 0.9.8 never
+	 * had). A neighbour sets the civic-address length byte (data[0]); the stored location may be shorter.
+	 * Without the bounds the element walk (window data[0] - 3) read past the end of location->data. The
+	 * coordinate getters above check for the 16 bytes they read, for the same reason. */
+	if (plist->parent->location->data_len < 4 ||
+	    *(uint8_t*)plist->parent->location->data < 3 ||
+	    *(uint8_t*)plist->parent->location->data >
+		plist->parent->location->data_len - 1 ||
+	    !(iter = _lldpctl_alloc_in_atom(atom, sizeof(struct ca_iter))))
+		return NULL;
 	iter->data = (uint8_t*)plist->parent->location->data + 4;
 	iter->data_len = *(uint8_t*)plist->parent->location->data - 3;
 	return (lldpctl_atom_iter_t*)iter;

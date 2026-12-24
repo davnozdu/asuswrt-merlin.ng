@@ -124,8 +124,8 @@ static void _wg_client_ep_route_add(char* prefix, int table)
 	char table_str[8] = {0};
 	char wan_gateway[16] = {0};
 	char wan6_gateway[64] = {0};
-	char wan_ifname[8] = {0};
-	char wan6_ifname[8] = {0};
+	char wan_ifname[16] = {0};	/* "vlan4094" does not fit in 8 */
+	char wan6_ifname[16] = {0};
 	char buf[1024] = {0};
 	char addr[64] = {0};
 	char* p = NULL;

@@ -660,6 +660,10 @@ void afp_over_dsi(AFPObj *obj)
                 dsi->flags &= ~DSI_RUNNING;
             } else {
                 LOG(log_error, logtype_afpd, "(write) bad function %x", function);
+                /* reaper: CVE-2026-62320 - nothing else reads this frame's write data; left in the stream it
+                 * was read as the next frame (upstream drains it here as well) */
+                dsi_writeinit(dsi, dsi->data, DSI_DATASIZ);
+                dsi_writeflush(dsi);
                 dsi->datalen = 0;
                 err = AFPERR_NOOP;
             }

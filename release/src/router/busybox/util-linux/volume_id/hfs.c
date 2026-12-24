@@ -243,6 +243,11 @@ int FAST_FUNC volume_id_probe_hfs_hfsplus(struct volume_id *id /*,uint64_t off*/
 
 	blocksize = be32_to_cpu(hfsplus->blocksize);
 	dbg("blocksize %u", blocksize);
+	/* reaper 2026-11-18 (review P6-5-C2) REAPER-VOLID-HFS: the drive's own fields, checked before use. An HFS+ block is
+	 * a power of two of 512 bytes or more; 0 divided by zero below (SIGFPE in rc's hotplug / watchdog). The volume
+	 * is still reported as HFS+, only without its label. */
+	if (blocksize < 512 || (blocksize & (blocksize - 1)))
+		goto found;
 
 	memcpy(extents, hfsplus->cat_file.extents, sizeof(extents));
 	cat_block = be32_to_cpu(extents[0].start_block);
@@ -260,6 +265,11 @@ int FAST_FUNC volume_id_probe_hfs_hfsplus(struct volume_id *id /*,uint64_t off*/
 
 	leaf_node_size = be16_to_cpu(bnode->node_size);
 	dbg("leaf node size 0x%x", leaf_node_size);
+	/* reaper 2026-11-18 (REAPER-VOLID-HFS): the leaf node is read into a buffer of exactly this size, then its
+	 * descriptor, key and label are parsed from it - a size below the smallest HFS+ node (512) made those reads run
+	 * past the buffer */
+	if (leaf_node_size < 512)
+		goto found;
 
 	leaf_node_count = be32_to_cpu(bnode->leaf_count);
 	dbg("leaf node count 0x%x", leaf_node_count);
@@ -312,6 +322,9 @@ int FAST_FUNC volume_id_probe_hfs_hfsplus(struct volume_id *id /*,uint64_t off*/
 		goto found;
 
 	label_len = be16_to_cpu(key->unicode_len) * 2;
+	/* reaper 2026-11-18 (REAPER-VOLID-HFS): the label's length is the drive's word - never past the node's end */
+	if (label_len > leaf_node_size - (unsigned)((const uint8_t *)key->unicode - buf))
+		label_len = leaf_node_size - (unsigned)((const uint8_t *)key->unicode - buf);
 	dbg("label unicode16 len %i", label_len);
 //	volume_id_set_label_raw(id, key->unicode, label_len);
 	volume_id_set_label_unicode16(id, key->unicode, BE, label_len);

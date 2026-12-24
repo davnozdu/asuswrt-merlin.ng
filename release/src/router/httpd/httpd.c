@@ -751,7 +751,8 @@ send_headers( int status, char* title, char* extra_header, char* mime_type, int 
 		char *err = NULL;
 		char* cp = &request_content_range[6];
 		content_start = strtoll(cp, &err, 10);
-		content_end = strtoll(err+1, &err, 10);
+		/* Only read past the '-' if there is one; otherwise err+1 would read beyond the string's NUL */
+		content_end = (*err == '-') ? strtoll(err+1, &err, 10) : content_start - 1;
 		if (content_end>=content_start) {
 			content_length = content_end - content_start + 1;
 
@@ -796,6 +797,13 @@ send_token_headers( int status, char* title, char* extra_header, char* mime_type
     (void) fprintf( conn_fp, "Connection: close\r\n" );
     (void) fprintf( conn_fp, "\r\n" );
 }
+
+/* Asuswrt-Merlin handlers that change state.  mime_referers comes from
+** a prebuilt object and does not list them, so check these as well. */
+static struct mime_referer merlin_mime_referers[] = {
+	{ "jffsupload.cgi*", CHECK_REFERER },
+	{ NULL, 0 }
+};
 
 /* Simple shell-style filename matcher.  Only does ? * and **, and multiple
 ** patterns separated by |.  Returns 1 or 0.
@@ -979,7 +987,8 @@ void do_file(char *path, FILE *stream)
 		char *err = NULL;
 		char* cp = &request_content_range[6];
 		content_start = strtoll(cp, &err, 10);
-		content_end = strtoll(err+1, &err, 10);
+		/* Only read past the '-' if there is one; otherwise err+1 would read beyond the string's NUL */
+		content_end = (*err == '-') ? strtoll(err+1, &err, 10) : content_start - 1;
 
 		if (content_end>=content_start) {
 			content_length = content_end - content_start + 1;
@@ -1566,6 +1575,14 @@ handle_request(void)
 			{
 				do_referer = doreferer->flag;
 				break;
+			}
+		}
+		if (!do_referer) {
+			for (doreferer = &merlin_mime_referers[0]; doreferer->pattern; doreferer++) {
+				if (match(doreferer->pattern, url)) {
+					do_referer = doreferer->flag;
+					break;
+				}
 			}
 		}
 	}

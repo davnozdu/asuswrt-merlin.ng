@@ -1145,6 +1145,29 @@ secpath_reset(struct sk_buff *skb)
 #endif
 }
 
+/* reaper: CVE-2026-99860 (upstream 6fb4e32f2ce3) - do two skbs carry the same transform path? 4.19 form:
+ * the path is skb->sp, present only with CONFIG_XFRM. */
+static inline bool
+secpath_equal(const struct sk_buff *skb1, const struct sk_buff *skb2)
+{
+#ifdef CONFIG_XFRM
+	const struct sec_path *sp1 = skb1->sp;
+	const struct sec_path *sp2 = skb2->sp;
+	int i;
+
+	if (!sp1 || !sp2)
+		return sp1 == sp2;
+	if (sp1->len != sp2->len)
+		return false;
+	for (i = 0; i < sp1->len; i++)
+		if (sp1->xvec[i] != sp2->xvec[i])
+			return false;
+	return true;
+#else
+	return true;
+#endif
+}
+
 static inline int
 xfrm_addr_any(const xfrm_address_t *addr, unsigned short family)
 {

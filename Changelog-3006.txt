@@ -1,6 +1,38 @@
 Asuswrt-Merlin 3006.xxx Changelog
 =================================
 
+3006.102.8_beta4-dav31 (24-Dec-2026)
+ - NOTE: dropbear's ECDSA host key is replaced once after the update
+         (CVE-2026-146431). SSH clients that stored the ECDSA key will warn
+         about a changed key; clients using Ed25519 or RSA see nothing.
+ - NEW: DHCP leases survive a reboot. They are copied to /jffs hourly and at
+         reboot, only when a lease was added or removed, and checked before
+         they are restored (main LAN and Guest Network Pro networks).
+ - NEW: Option to show WAN errors on the red WAN LED while LEDs are disabled,
+         and debug logging toggles, on the Tweaks page (from Asuswrt-Merlin).
+ - UPDATED: ctrld 1.5.13 with our cache/discovery override patches (slim),
+         OpenVPN 2.7.10, OpenSSL 3.5.10, zlib 1.3.2, getdns 1.7.3/stubby
+         0.4.3, Tor 0.4.9.17, CA bundle.
+ - CHANGED: WireGuard server preshared key is enabled by default.
+ - FIXED: QoS: the first packet of each connection, and flows accelerated
+         while the rules were being rebuilt, no longer stay in the default
+         class.
+ - FIXED: interface name "vlan4094" (2.5G WAN) was cut to 7 characters in
+         Auto-WAN detection and in the WireGuard client endpoint route.
+ - FIXED: IPv6 DNS server validation, SDN stubby arguments, route lookup,
+         DDNS (Namecheap address, no endless retries with an invalid name),
+         sshd settings after a config restore, LEDs-off state after LAN or
+         wireless restarts, and many memory and file handle leaks
+         (from Asuswrt-Merlin).
+ - SECURITY: httpd: DHCP hostnames, UPnP leases and guest SSIDs can no longer
+         inject script into the WebUI; out-of-bounds reads on the request
+         path; Referer check on jffsupload.cgi (from Asuswrt-Merlin).
+ - SECURITY: kernel: CVE-2026-99288, CVE-2026-139281, CVE-2026-143265,
+         CVE-2026-99283, CVE-2026-99859 and CVE-2026-99860.
+ - SECURITY: dnsmasq (incl. CVE-2026-133730), wget, legacy OpenSSL 1.1,
+         net-snmp, netatalk, ffmpeg, lldpd and busybox volume_id fixes
+         (from Asuswrt-Merlin and AM-Reaper).
+
 3006.102.8_beta4-dav30 (10-Nov-2026)
  - FIXED: 2.5G WAN/LAN port: the rtl8372 switch driver from GPL 102_40585
          (dav28) expects encoded ioctl commands, so every /dev/rtkswitch

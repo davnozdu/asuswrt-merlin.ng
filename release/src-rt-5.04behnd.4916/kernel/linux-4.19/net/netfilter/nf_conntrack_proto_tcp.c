@@ -1069,8 +1069,12 @@ static int tcp_packet(struct nf_conn *ct,
 	if (ct->proto.tcp.retrans >= tn->tcp_max_retrans &&
 	    timeouts[new_state] > timeouts[TCP_CONNTRACK_RETRANS])
 		timeout = timeouts[TCP_CONNTRACK_RETRANS];
-	else if (unlikely(index == TCP_RST_SET))
-		timeout = timeouts[TCP_CONNTRACK_CLOSE];
+	/* reaper: CVE-2026-99283 (upstream bf80e6802273) - an RST that left the entry ESTABLISHED (inexact sequence,
+	 * be0502a3f2e9) took the 10 s CLOSE timeout all the same, so in-window RSTs could expire a live flow. It gets
+	 * the UNACK timeout; an RST that closes the flow falls through to timeouts[new_state] (CLOSE) */
+	else if (unlikely(index == TCP_RST_SET &&
+			  new_state == TCP_CONNTRACK_ESTABLISHED))
+		timeout = timeouts[TCP_CONNTRACK_UNACK];
 #if defined(CONFIG_BCM_KF_BLOG) && defined(CONFIG_BLOG)
 		/* when connection is/was accelerated, we cannot
 		 * determine IP_CT_TCP_FLAG_DATA_UNACKNOWLEDGED properly, so just use the
