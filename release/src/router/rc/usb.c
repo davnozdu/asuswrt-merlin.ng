@@ -495,6 +495,7 @@ void add_usb_modem_modules(void)
 #endif
 	modprobe("asix");
 	modprobe("ax88179_178a");
+	modprobe("r8152");
 	modprobe("cdc_ether");
 	modprobe("rndis_host");
 	modprobe("cdc_ncm");
@@ -535,6 +536,7 @@ void remove_usb_modem_modules(void)
 	modprobe_r("cdc_ncm");
 	modprobe_r("rndis_host");
 	modprobe_r("cdc_ether");
+	modprobe_r("r8152");
 	modprobe_r("ax88179_178a");
 	modprobe_r("asix");
 #if LINUX_KERNEL_VERSION >= KERNEL_VERSION(4,1,0)

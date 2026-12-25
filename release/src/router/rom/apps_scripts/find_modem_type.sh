@@ -51,7 +51,7 @@ _find_act_type(){
 			got_other=1
 			echo "rndis"
 			break
-		elif [ "$t" == "asix" -o "$t" == "ax88179_178a" ]; then
+		elif [ "$t" == "asix" -o "$t" == "ax88179_178a" -o "$t" == "r8152" ]; then
 			got_other=1
 			echo "asix"
 			break
